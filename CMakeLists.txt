@@ -61,5 +61,5 @@ cvsd_use(qbert)
 cvpad_use(qbert)                            # USB game pads: the port is a host
 pico_enable_stdio_usb(qbert 0)
 pico_enable_stdio_uart(qbert 0)
-cvcart_plugin(qbert ID parrotcart.qbert NAME "Q*bert" VERSION 0.1.7 BY "Parrot Cart"
+cvcart_plugin(qbert ID parrotcart.qbert NAME "Q*bert" VERSION 0.1.8 BY "Parrot Cart"
               HOME /QBERT USES usb-host ICON src/qbert/qbert_icon.txt FILE QBERT.CVP README CART-README.md)
