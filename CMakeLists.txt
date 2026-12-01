@@ -59,7 +59,15 @@ cvframes_use(qbert)
 cvframes_serve2(qbert)      # core 1's bus loop acts on two samples of the pins that agree (sdk/cvfserve.S)
 cvsd_use(qbert)
 cvpad_use(qbert)                            # USB game pads: the port is a host
+# The USB code at -Os: with the USB pad fix (TinyUSB's RP2 host driver polls
+# every interrupt endpoint in software, and the Xbox pads) the plugin no
+# longer fit below the launch block at -O3. Only core 0 runs it.
+file(GLOB_RECURSE usb_os ${PICO_TINYUSB_PATH}/src/*.c)
+foreach(f cvpad.c swpro.c hidpad.c xinput.c)
+    list(APPEND usb_os ${PARROTCART_SDK}/sdk/${f})
+endforeach()
+set_property(SOURCE ${usb_os} APPEND PROPERTY COMPILE_OPTIONS -Os)
 pico_enable_stdio_usb(qbert 0)
 pico_enable_stdio_uart(qbert 0)
-cvcart_plugin(qbert ID parrotcart.qbert NAME "Q*bert" VERSION 0.1.11 BY "Parrot Cart"
+cvcart_plugin(qbert ID parrotcart.qbert NAME "Q*bert" VERSION 0.1.12 BY "Parrot Cart"
               HOME /QBERT USES usb-host ICON src/qbert/qbert_icon.txt FILE QBERT.CVP README CART-README.md)
