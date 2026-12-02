@@ -1,7 +1,7 @@
 # qbert (QBERT.CVP): Gottlieb's 1982 Q*bert arcade game on the ColecoVision.
 # The cart runs the arcade board (an 8088, a 6502 with its RIOT, the DAC and
 # the Votrax SC-01-A: src/qbert/qb.c, from MAME 0.288) from the user's ROMs on
-# the card (/QBERT), and qbcv sends the picture and the sound to the console
+# the card (NEEDS /ARCADE/qbert.zip), and qbcv sends the picture and the sound to the console
 # as the Game Boy kernel's lists. RESET goes back to the menu.
 #
 #   cmake -B build -G Ninja -DPICO_SDK_PATH=$HOME/pico-sdk
@@ -69,5 +69,5 @@ endforeach()
 set_property(SOURCE ${usb_os} APPEND PROPERTY COMPILE_OPTIONS -Os)
 pico_enable_stdio_usb(qbert 0)
 pico_enable_stdio_uart(qbert 0)
-cvcart_plugin(qbert ID parrotcart.qbert NAME "Q*bert" VERSION 0.1.12 BY "Parrot Cart"
-              HOME /QBERT USES usb-host ICON src/qbert/qbert_icon.txt FILE QBERT.CVP README CART-README.md)
+cvcart_plugin(qbert ID parrotcart.qbert NAME "Q*bert" VERSION 0.1.13 BY "Parrot Cart"
+              NEEDS /ARCADE/qbert.zip USES usb-host ICON src/qbert/qbert_icon.txt FILE QBERT.CVP README CART-README.md)

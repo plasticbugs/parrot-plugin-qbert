@@ -17,10 +17,13 @@
 // once more) and puts the game a list behind. The note counts those.
 //
 // The ROMs (MAME's "qbert" set, and sc01a.bin from MAME's "votrsc01a" for
-// the speech) are read from the card's /QBERT folder, loose or zipped, or
-// from /QBERT.ZIP and /VOTRSC01A.ZIP, each known by its size and CRC-32.
-// The game's NVRAM (high scores, settings) is kept in /QBERT/QBERT.NV, the
-// same bytes as MAME's nvram/qbert/nvram, saved on the way back to the menu.
+// the speech) are read from the file the menu found for the plugin's need
+// (NEEDS /ARCADE/qbert.zip, firmware 1.11) and the rest of its folder, or
+// under an older menu from /ARCADE, the card's /QBERT folder or
+// /QBERT.ZIP, loose or zipped, and /VOTRSC01A.ZIP, each known by its size
+// and CRC-32. The game's NVRAM (high scores, settings) is kept in qbert.nv
+// next to the set, the same bytes as MAME's nvram/qbert/nvram, saved on
+// the way back to the menu.
 //
 // Controls (../qbpad.h): the joystick, a USB pad's d-pad or left stick,
 // held on a diagonal; keypad 1 or - is a coin, keypad 2, + or either fire
@@ -60,6 +63,7 @@ static bool list_pending;                   // built, not published yet
 static uint32_t seen_frames;
 static fs_t fs;
 static bool card_ok, game_on;
+static const char *set_at;                  // the file the set was read from (qbcard_load_need), for the save
 static uint32_t nv_crc;                     // the NVRAM as it was read (or made)
 
 // A message's canvas, and the card's reads, use the picture's room: both
@@ -144,8 +148,8 @@ static void going_back(void) {
     if (!card_ok || !game_on || qb_crc32(0, qb_nvram, sizeof qb_nvram) == nv_crc) return;
     watchdog_update();
     fs_set_writer(&fs, cvsd_write);
-    if (qbcard_nv_save(&fs)) cvf_note(GAME ": scores saved");
-    else cvf_note(GAME ": scores not saved (/QBERT?)");
+    if (qbcard_nv_save(&fs, set_at)) cvf_note(GAME ": scores saved");
+    else cvf_note(GAME ": scores not saved");
     watchdog_update();
 }
 
@@ -202,7 +206,7 @@ int main(void) {
     cvd_stage(1);
     cvpad_init();
     qbcv_init(&enc);
-    message("LOOKING FOR THE ROMS", "IN " QBCARD_HOME " ON THE CARD", NULL, NULL);
+    message("LOOKING FOR THE ROMS", "ON THE CARD", NULL, NULL);
     serve_for(OPEN_US);
 
     if (!cvsd_card_in() || !cvsd_init()) fail(cvsd_card_in() ? "THE CARD DIDN'T ANSWER" : "NO CARD IN THE SLOT", NULL, NULL, GAME ": no card");
@@ -210,7 +214,9 @@ int main(void) {
     card_ok = true;
     cvd_stage(2);
     watchdog_enable(WATCHDOG_MS, true);
-    uint32_t found = qbcard_load_roms(&fs, FILE_BUF, FILE_MAX, card_tick);
+    fs_file_t need;
+    const char *need_path = cvsd_need(0, &need);    // where the menu found the set (NULL: an older menu)
+    uint32_t found = qbcard_load_need(&fs, need_path, &need, CVPLUGIN_NEED0, FILE_BUF, FILE_MAX, card_tick, &set_at);
     cvd_stage(3);
     if ((found & QBROMS_GAME) != QBROMS_GAME) {
         int missing = 0;
@@ -223,15 +229,19 @@ int main(void) {
         for (char *c = l2; *c; c++)
             if (*c >= 'a' && *c <= 'z') *c = (char)(*c - 'a' + 'A');
         snprintf(note, sizeof note, GAME ": %d of 11 ROMs missing", missing);
-        fail("PUT MAME'S QBERT ROMS, OR", "QBERT.ZIP, IN " QBCARD_HOME, l2, note);
+        if (need_path) {                // the set the menu gave: it asks for another next time
+            cvsd_need_bad(0);
+            fail("THAT ISN'T Q*BERT'S SET", "PICK IT AGAIN NEXT TIME", l2, note);
+        }
+        fail("PUT MAME'S QBERT.ZIP", "IN /ARCADE ON THE CARD", l2, note);
     }
     if (!(found & QBROMS_SC01A)) {
-        message("NO SPEECH ROM ON THE CARD", "PUT SC01A.BIN, OR VOTRSC01A.ZIP,", "IN " QBCARD_HOME " FOR Q*BERT'S VOICE.",
+        message("NO SPEECH ROM ON THE CARD", "PUT SC01A.BIN, OR VOTRSC01A.ZIP,", "NEXT TO THE SET FOR ITS VOICE.",
                 "THE GAME STARTS WITHOUT IT.");
         serve_for(NOTICE_US);
     }
     memset(qb_nvram, 0xff, sizeof qb_nvram);        // MAME's start without a file
-    qbcard_nv_load(&fs);
+    qbcard_nv_load(&fs, set_at);
     nv_crc = qb_crc32(0, qb_nvram, sizeof qb_nvram);
     qbroms_roms(&roms, found);
     qb_speech_skip(true);

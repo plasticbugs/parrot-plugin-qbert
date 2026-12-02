@@ -90,38 +90,90 @@ static void take(fs_t *fs, const fs_file_t *f, uint8_t *buf, uint32_t max, void 
 }
 
 #define ALL (QBROMS_GAME | QBROMS_SC01A)
+#define GAME_IN(found) (((found) & QBROMS_GAME) == QBROMS_GAME)
 
+static fs_dir_t dir;                    // (too big for the stack)
+static char where[256 + sizeof "/" QBCARD_NV];  // a folder, then the save in it
+
+// path's folder (to its last /) in where, "/" for the top folder: its
+// length, or -1 if it's too long
+static int folder_of(const char *path) {
+    const char *slash = path ? strrchr(path, '/') : NULL;
+    if (!slash || slash - path >= 256) return -1;
+    int len = (int)(slash - path);
+    memcpy(where, path, (size_t)len);
+    if (!len) where[len++] = '/';
+    where[len] = 0;
+    return len;
+}
+
+// every file in the folder home but the one whose first cluster is skip (0: none)
 // (each file as the listing comes to it: a listing keeps its place through
 // a file's reads, fsro.h)
-uint32_t qbcard_load_roms(fs_t *fs, uint8_t *buf, uint32_t max, void (*tick)(void)) {
-    static fs_dir_t dir;                // (too big for the stack)
-    uint32_t found = 0;
+static uint32_t take_folder(fs_t *fs, const char *home, uint32_t skip, uint8_t *buf, uint32_t max, void (*tick)(void),
+                            uint32_t found) {
     fs_file_t e;
-    if (fs_dir_open_path(fs, &dir, QBCARD_HOME) == FS_OK)
-        while (found != ALL && fs_dir_next(fs, &dir, &e) == 1) take(fs, &e, buf, max, tick, &found);
+    if (found != ALL && fs_dir_open_path(fs, &dir, home) == FS_OK)
+        while (found != ALL && fs_dir_next(fs, &dir, &e) == 1)
+            if (!skip || e.first_clus != skip) take(fs, &e, buf, max, tick, &found);
+    return found;
+}
+
+uint32_t qbcard_load_roms(fs_t *fs, uint8_t *buf, uint32_t max, void (*tick)(void)) {
+    uint32_t found = take_folder(fs, QBCARD_HOME, 0, buf, max, tick, 0);
+    fs_file_t e;
     if (found != ALL && fs_find(fs, QBCARD_ZIP, &e) == FS_OK) take(fs, &e, buf, max, tick, &found);
     if (found != ALL && fs_find(fs, QBCARD_VZIP, &e) == FS_OK) take(fs, &e, buf, max, tick, &found);
     return found;
 }
 
-bool qbcard_nv_load(fs_t *fs) {
+// path's file f, then the rest of its folder
+static uint32_t take_here(fs_t *fs, const char *path, const fs_file_t *f, uint8_t *buf, uint32_t max,
+                          void (*tick)(void), uint32_t found) {
+    take(fs, f, buf, max, tick, &found);
+    return folder_of(path) < 0 ? found : take_folder(fs, where, f->first_clus, buf, max, tick, found);
+}
+
+uint32_t qbcard_load_need(fs_t *fs, const char *path, const fs_file_t *f, const char *dflt, uint8_t *buf, uint32_t max,
+                          void (*tick)(void), const char **set) {
+    uint32_t found = 0;
+    fs_file_t e;
+    *set = NULL;
+    if (path) {
+        found = take_here(fs, path, f, buf, max, tick, found);
+        *set = path;
+    } else {
+        if (dflt && fs_find(fs, dflt, &e) == FS_OK && !e.is_dir) found = take_here(fs, dflt, &e, buf, max, tick, found);
+        if (GAME_IN(found)) *set = dflt;
+        found = take_folder(fs, QBCARD_HOME, 0, buf, max, tick, found);
+        if (!*set && GAME_IN(found)) *set = QBCARD_HOME "/";
+        if (found != ALL && fs_find(fs, QBCARD_ZIP, &e) == FS_OK) take(fs, &e, buf, max, tick, &found);
+        if (!*set && GAME_IN(found)) *set = QBCARD_ZIP;
+    }
+    if (found != ALL && fs_find(fs, QBCARD_VZIP, &e) == FS_OK) take(fs, &e, buf, max, tick, &found);
+    return found;
+}
+
+bool qbcard_nv_load(fs_t *fs, const char *set) {
     fs_file_t f;
-    if (fs_find(fs, QBCARD_HOME "/" QBCARD_NV, &f) != FS_OK || f.is_dir || f.size != sizeof qb_nvram ||
-        fs_open(fs, &f) != FS_OK)
+    int n = folder_of(set);
+    if (n < 0) return false;
+    memcpy(where + n, "/" QBCARD_NV, sizeof "/" QBCARD_NV);
+    if (fs_find(fs, where, &f) != FS_OK || f.is_dir || f.size != sizeof qb_nvram || fs_open(fs, &f) != FS_OK)
         return false;
     if (read_at(fs, 0, qb_nvram, sizeof qb_nvram, 0)) return true;
     memset(qb_nvram, 0xff, sizeof qb_nvram);    // (a read that failed part way: as with no file)
     return false;
 }
 
-bool qbcard_nv_save(fs_t *fs) {
+bool qbcard_nv_save(fs_t *fs, const char *set) {
     static const char nm[] = QBCARD_NV;
     uint16_t name[sizeof nm];
     int n = 0;
     for (; nm[n]; n++) name[n] = (uint16_t)nm[n];
     fs_file_t f;
     bool made;
-    if (fs_create(fs, QBCARD_HOME, name, n, sizeof qb_nvram, &f, &made) != FS_OK || f.is_dir ||
+    if (folder_of(set) < 0 || fs_create(fs, where, name, n, sizeof qb_nvram, &f, &made) != FS_OK || f.is_dir ||
         f.size != sizeof qb_nvram || fs_open(fs, &f) != FS_OK)
         return false;
     for (uint32_t s = 0; s < sizeof qb_nvram / 512; s++)

@@ -5,7 +5,7 @@ This plugin plays Gottlieb's 1982 Q*bert arcade game on the ColecoVision. It nee
 ## Setup
 
 1. Copy `QBERT.CVP` into the `/PLUGINS` folder on the card.
-2. Make a folder named `/QBERT` and put the ROMs from MAME's `qbert` set in it. You can copy the 11 files loose, or copy `qbert.zip` as it is. You can also put the zip in the card's top folder as `/QBERT.ZIP`.
+2. Put MAME's `qbert.zip` anywhere on the card, as it is, or its 11 files loose. The cart looks for `/ARCADE/qbert.zip` first. If it isn't there, the cart asks you to pick it the first time and remembers where it is. For loose files, pick any one of them. Cart firmware older than 1.11 looks only in `/ARCADE`, `/QBERT` and `/QBERT.ZIP`.
 3. For Q*bert's voice, add `sc01a.bin` from MAME's `votrsc01a` set to the same folder, loose or as `votrsc01a.zip`, or put the zip in the top folder as `/VOTRSC01A.ZIP`. Without it the game plays with no speech.
 4. Start Q*bert from the Plugins page in the menu.
 
@@ -32,9 +32,9 @@ A straight up, down, left or right does nothing by itself. If you roll from one 
 
 ## Saves
 
-High scores and the game's settings are saved in `/QBERT/QBERT.NV` when you press RESET. Press RESET before you turn the console off, or new high scores are lost. The `/QBERT` folder has to exist for the save, even if your ROMs are in `/QBERT.ZIP`.
+High scores and the game's settings are saved as `qbert.nv` in the same folder as the set when you press RESET. Press RESET before you turn the console off, or new high scores are lost.
 
-`QBERT.NV` holds the same bytes as MAME's `nvram/qbert/nvram` file, so you can copy it between the two.
+`qbert.nv` holds the same bytes as MAME's `nvram/qbert/nvram` file, so you can copy it between the two.
 
 ## Picture and sound
 

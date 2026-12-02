@@ -53,7 +53,7 @@ in CMakeLists.txt sets SOURCE_DATE_EPOCH for that. Another GCC makes a
 different file. It may work, but it won't match the release.
 
 To try it, copy `build/QBERT.CVP` into `/PLUGINS` on the card, and MAME's
-`qbert` set (with `votrsc01a` for the speech) in `/QBERT`. Then start it from
+`qbert` set (with `votrsc01a` for the speech) in `/ARCADE`. Then start it from
 the cart's menu. RESET on the console goes back to the menu.
 
 ## Releases
