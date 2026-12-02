@@ -34,7 +34,8 @@
 // own options, which it keeps in its NVRAM (qbopts.h), kept in qbert.dip
 // next to the set. The game reads its options at power on, so a change
 // writes them into the NVRAM and starts the board again (the high scores
-// kept).
+// kept). The page closes when fire, 3 and Home are let go (lib/dips), so
+// the fire that closes it doesn't start a game.
 #include <stdio.h>
 #include <string.h>
 
@@ -179,7 +180,6 @@ typedef struct {
     uint8_t joy, fire, key;                 // cvf_input()'s
     uint32_t dirs, buttons;                 // the pad's cvpad_dirs() and buttons
 } controls_t;
-static bool hold_off;                       // the page has just closed: nothing to the game till all is let go
 
 // the controls, and the settings page's keys from them (dips_keys())
 static unsigned controls(controls_t *c) {
@@ -198,10 +198,8 @@ static unsigned controls(controls_t *c) {
 
 // one list: the controls, the board for the list's time, the list made,
 // then handed over as soon as core 1 takes it
-static void game_list(controls_t c, unsigned keys) {
+static void game_list(controls_t c) {
     uint32_t t0 = time_us_32();
-    if (hold_off && !keys && c.key == QBKEY_NONE && !c.buttons) hold_off = false;
-    if (hold_off) c = (controls_t){0xff, 0xff, QBKEY_NONE, 0, 0};
     uint32_t buttons = c.buttons;
     if ((c.fire & 3) != 3) buttons |= GP_PLUS;          // a fire button: one player, as + is
     qbpad_frame(&pad, c.joy, c.key, c.dirs, buttons, &qb_in.in1, &qb_in.in4);
@@ -256,7 +254,6 @@ static void page_back(void *ctx, bool changed) {
         qb_redraw_all = true;
         memset(run.dirty, 0xff, sizeof run.dirty);
     }
-    hold_off = true;
     frames_at_start = cvf_frames();         // the late count from here
     published = 0;
 }
@@ -363,7 +360,7 @@ int main(void) {
     for (;;) {
         controls_t c;
         const unsigned keys = controls(&c);
-        if (dips_frame(&dips, keys, &fs, set_folder, SECTOR, &page_calls, NULL)) game_list(c, keys);
+        if (dips_frame(&dips, keys, &fs, set_folder, SECTOR, &page_calls, NULL)) game_list(c);
         update_note();
     }
 }

@@ -99,7 +99,7 @@ PARROTCART_KIT=path/to/kit QBERT_ZIP=path/to/qbert.zip MAME_ROMPATH=path/to/bios
 ```
 
 - `test/run.sh qbert`: no card, then a game from the set.
-- `test/run.sh qbert-dips`: the settings page. 5 lives set, kept in `qbert.dip` and in `qbert.nv`, and a game started again with them. Then the same card with the page left shut, a card whose page was never opened, the menu's empty `qbert.dip`, a `qbert.nv` with settings of its own and no `qbert.dip`, and a `qbert.nv` with a bad checksum next to a `qbert.dip`.
+- `test/run.sh qbert-dips`: the settings page. 5 lives set, kept in `qbert.dip` and in `qbert.nv`, and a game started again with them. Then the same card with the page left shut, a card whose page was never opened, the menu's empty `qbert.dip`, a `qbert.nv` with settings of its own and no `qbert.dip`, and a `qbert.nv` with a bad checksum next to a `qbert.dip`. Last, a coin and the page closed with fire, which must not start a game.
 
 ## License
 

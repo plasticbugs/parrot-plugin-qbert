@@ -1,6 +1,7 @@
 0.1.14-dips (a test build, not a release):
 
 - Keypad 3, or a USB pad's Home button, opens the game's settings: lives, bonus lives, difficulty, demo sounds, free play and coins. They're kept in `qbert.dip` next to the set, and the game's own ones in `qbert.nv` too. A change starts the game again with your high scores kept.
+- lib/dips from the kit's 8e28ceb.
 
 Changes since 0.1.10:
 

@@ -128,7 +128,9 @@ nv_is() {
 }
 lives_are() {
     got=$(python3 -I "$here/lives.py" "$out/$1/$2.png" "$kit")
-    if [ "$got" = "$3" ]; then echo "  the game: $got lives in reserve ($2.png)"; else echo "  FAIL: $2.png shows $got lives in reserve, not $3"; status=1; fi
+    if [ "$got" = "$3" ]; then
+        if [ "$got" = title ]; then echo "  no game: the title screen ($2.png)"; else echo "  the game: $got lives in reserve ($2.png)"; fi
+    else echo "  FAIL: $2.png shows $got lives in reserve, not $3"; status=1; fi
 }
 no_dip() {
     if [ -f "$out/$1.qbert.dip" ]; then echo "  FAIL: a qbert.dip where the page didn't change anything"; status=1
@@ -202,6 +204,19 @@ if wanted qbert-dips; then
         PC_CARD=$out/card-bad.cdr PC_NEED0=/ARCADE/qbert.zip PC_END=35000 PC_SCRIPT="$game" run qbert-dips-bad
         take bad qbert.nv; nv_is bad "lives 5 bonus 8000 every 14000 normal 1 coin 1 play sum ok"
         lives_are qbert-dips-bad lives 4
+        # (h) a coin, then the page shut with fire, held a while: the page
+        # stays up while fire is held (the stick does nothing), and shuts
+        # when it's let go without starting a game; keypad 1 starts one
+        tree fire; card "$out/tree-fire" fire
+        PC_CARD=$out/card-fire.cdr PC_NEED0=/ARCADE/qbert.zip PC_END=33000 PC_SCRIPT="10000:key=* 10150:key= 12000:key=3 12100:key=
+            12400:snap=page 12500:joy=fire 12800:joy=fire+right 13000:joy=fire 13200:snap=held 13500:joy= 18000:snap=after
+            19000:key=1 19150:key= 31000:snap=lives" run qbert-dips-fire
+        if python3 -I "$kit/tools/png256.py" same "$out/qbert-dips-fire/page.png" "$out/qbert-dips-fire/held.png" >/dev/null; then
+            echo "  fire held: the page still up, unchanged by the stick (held.png)"
+        else echo "  FAIL: held.png isn't the page as it was"; status=1; fi
+        lives_are qbert-dips-fire after title
+        lives_are qbert-dips-fire lives 2
+        take fire qbert.dip; no_dip fire
     fi
 fi
 [ $status = 0 ] && echo "all passed" || echo "FAILED"
