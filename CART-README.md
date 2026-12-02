@@ -32,7 +32,7 @@ A straight up, down, left or right does nothing by itself. If you roll from one 
 
 ## Saves
 
-High scores and the game's settings are saved as `qbert.nv` in the same folder as the set when you press RESET. Press RESET before you turn the console off, or new high scores are lost.
+High scores and the game's settings are saved as `qbert.nv` in the same folder as the set when you press RESET. Press RESET before you turn the console off, or new high scores are lost. Versions before 0.1.13 kept them in `/QBERT/QBERT.NV`, which is the same file while the set is in `/QBERT`. If you move the set, move that file with it as `qbert.nv`.
 
 `qbert.nv` holds the same bytes as MAME's `nvram/qbert/nvram` file, so you can copy it between the two.
 
