@@ -25,9 +25,16 @@
 // next to the set, the same bytes as MAME's nvram/qbert/nvram, saved on
 // the way back to the menu.
 //
-// Controls (../qbpad.h): the joystick, a USB pad's d-pad or left stick,
-// held on a diagonal; keypad 1 or - is a coin, keypad 2, + or either fire
-// button one player, keypad 3 two players.
+// Controls (qbpad.h): the joystick, a USB pad's d-pad or left stick,
+// held on a diagonal; keypad * or # or - is a coin, keypad 1, + or either
+// fire button one player, keypad 2 two players.
+//
+// Keypad 3 (or a USB pad's Home) opens the settings page (lib/dips,
+// qbert_dips.h): the board's DIP switches by MAME's names, and the game's
+// own options, which it keeps in its NVRAM (qbopts.h), kept in qbert.dip
+// next to the set. The game reads its options at power on, so a change
+// writes them into the NVRAM and starts the board again (the high scores
+// kept).
 #include <stdio.h>
 #include <string.h>
 
@@ -41,8 +48,11 @@
 #include "vdp.h"
 #include "gbkernel.h"
 #include "handoff.h"
+#include "dips/dipscard.h"
 #include "qbcard.h"
 #include "qbcv.h"
+#include "qbert_dips.h"
+#include "qbopts.h"
 #include "qbpad.h"
 #include "qbrun.h"
 
@@ -65,6 +75,8 @@ static fs_t fs;
 static bool card_ok, game_on;
 static const char *set_at;                  // the file the set was read from (qbcard_load_need), for the save
 static uint32_t nv_crc;                     // the NVRAM as it was read (or made)
+static dips_t dips;                         // the settings page, and the switches and options it sets
+static char set_folder[FS_LNAME];           // the set's folder, where qbert.dip goes (qbert.nv's)
 
 // A message's canvas, and the card's reads, use the picture's room: both
 // come before the game, and a message's canvas is done with once
@@ -73,6 +85,12 @@ static uint32_t nv_crc;                     // the NVRAM as it was read (or made
 #define FILE_BUF    (&qb_fb[0][0])
 #define FILE_MAX    ((uint32_t)sizeof qb_fb)
 _Static_assert(sizeof(canvas_t) <= sizeof qb_fb, "the canvas fits the picture's room");
+// The settings page's sector for qbert.dip: past the canvas in the
+// picture's room, which no one uses then (at the start the card's reads
+// are done; on the page the board is stopped, and after a change it draws
+// a whole picture again)
+#define SECTOR      ((uint8_t *)qb_fb + sizeof(canvas_t))
+_Static_assert(sizeof(canvas_t) % 4 == 0 && sizeof(canvas_t) + 512 <= sizeof qb_fb, "the sector fits after the canvas");
 
 // ---- the console ---------------------------------------------------------------------
 static void tasks(void) {
@@ -156,26 +174,105 @@ static void going_back(void) {
 // ---- the game ------------------------------------------------------------------------
 static uint32_t published, frames_at_start, us_max, pics_at_note;
 
+// the controller and a USB pad, once a list
+typedef struct {
+    uint8_t joy, fire, key;                 // cvf_input()'s
+    uint32_t dirs, buttons;                 // the pad's cvpad_dirs() and buttons
+} controls_t;
+static bool hold_off;                       // the page has just closed: nothing to the game till all is let go
+
+// the controls, and the settings page's keys from them (dips_keys())
+static unsigned controls(controls_t *c) {
+    cvf_input(&c->joy, &c->fire, &c->key);
+    gamepad_t g;
+    c->dirs = c->buttons = 0;
+    if (cvpad_get(0, &g)) {
+        c->dirs = cvpad_dirs(&g);
+        c->buttons = g.buttons;
+    }
+    const unsigned d = qbpad_joy_dirs(c->joy) | qbpad_gp_dirs(c->dirs);
+    const bool fire = (c->fire & 3) != 3 || (c->buttons & (GP_SOUTH | GP_EAST | GP_WEST | GP_NORTH));
+    const int k = c->key == QBKEY_3 ? 3 : c->key == QBKEY_0 ? 0 : -1;
+    return dips_keys(d & QBDIR_UP, d & QBDIR_DOWN, d & QBDIR_LEFT, d & QBDIR_RIGHT, fire, k, -1, c->buttons & GP_HOME);
+}
+
 // one list: the controls, the board for the list's time, the list made,
 // then handed over as soon as core 1 takes it
-static void game_list(void) {
+static void game_list(controls_t c, unsigned keys) {
     uint32_t t0 = time_us_32();
-    uint8_t joy, fire, key;
-    cvf_input(&joy, &fire, &key);
-    gamepad_t g;
-    uint32_t dirs = 0, buttons = 0;
-    if (cvpad_get(0, &g)) {
-        dirs = cvpad_dirs(&g);
-        buttons = g.buttons;
-    }
-    if ((fire & 3) != 3) buttons |= GP_PLUS;            // a fire button: one player, as + is
-    qbpad_frame(&pad, joy, key, dirs, buttons, &qb_in.in1, &qb_in.in4);
+    if (hold_off && !keys && c.key == QBKEY_NONE && !c.buttons) hold_off = false;
+    if (hold_off) c = (controls_t){0xff, 0xff, QBKEY_NONE, 0, 0};
+    uint32_t buttons = c.buttons;
+    if ((c.fire & 3) != 3) buttons |= GP_PLUS;          // a fire button: one player, as + is
+    qbpad_frame(&pad, c.joy, c.key, c.dirs, buttons, &qb_in.in1, &qb_in.in4);
     list_len = qbrun_list(&run, list);
     uint32_t us = time_us_32() - t0;
     if (us > us_max) us_max = us;
     while (!cvf_publish(list, list_len)) tasks();
     published++;
     tasks();
+}
+
+// ---- the settings page (lib/dips's dips_frame()) ------------------------------------------
+// The board stops while it's up. The page is drawn on a message's canvas
+// (the picture's room), and its lists are a message's: no sound.
+static void page_open(void *ctx) {
+    (void)ctx;
+    canvas_init(&CANVAS);
+}
+
+static void page_text(void *ctx, int col, int row, const char *s, uint8_t colour) {
+    (void)ctx;
+    canvas_fill(&CANVAS, col * 8, row * 8, (int)strlen(s) * 8, 8, C_BLACK);
+    canvas_text(&CANVAS, col * 8, row * 8, s, colour, 1);
+}
+
+static void page_list(void *ctx) {
+    (void)ctx;
+    if (dips.dirty) {
+        dips_draw(&dips, page_text, NULL);
+        qbcv_canvas(&enc, &CANVAS.px[0][0]);
+    }
+    qbcv_sound(&enc, NULL, 0);
+    list_len = qbcv_tv_frame(&enc, list);
+    while (!cvf_publish(list, list_len)) tasks();
+    published++;
+    tasks();
+}
+
+// The page closed. Changed (qbert.dip written already): the options into
+// the NVRAM, the switches into the board, and the board at power on again
+// with its NVRAM, so the game reads them. Not changed: the board carries
+// on and draws its whole picture again over the page.
+static void page_back(void *ctx, bool changed) {
+    (void)ctx;
+    if (changed) {
+        if (!dips.saved) cvf_note(GAME ": settings not saved");
+        qbopts_put(&dips, qb_nvram);
+        qb_in.dsw = dips_port(&dips, 0, qb_in.dsw);
+        qb_init(&roms);
+        qbrun_start(&run, &enc, &roms);
+    } else {
+        qb_redraw_all = true;
+        memset(run.dirty, 0xff, sizeof run.dirty);
+    }
+    hold_off = true;
+    frames_at_start = cvf_frames();         // the late count from here
+    published = 0;
+}
+
+static const dips_calls_t page_calls = {page_open, page_list, page_back};
+
+// the set's folder, where qbert.nv goes too (qbcard.c's): set_at's to its last /, or the top
+static void find_set_folder(void) {
+    const char *slash = strrchr(set_at, '/');
+    const size_t n = slash ? (size_t)(slash - set_at) : 0;
+    if (!n || n >= sizeof set_folder) {
+        strcpy(set_folder, "/");
+        return;
+    }
+    memcpy(set_folder, set_at, n);
+    set_folder[n] = 0;
 }
 
 // the menu's bottom line, should RESET come: pictures a second, lists the
@@ -243,6 +340,15 @@ int main(void) {
     memset(qb_nvram, 0xff, sizeof qb_nvram);        // MAME's start without a file
     qbcard_nv_load(&fs, set_at);
     nv_crc = qb_crc32(0, qb_nvram, sizeof qb_nvram);
+    // the settings page: qbert.dip next to the set (and qbert.nv). A good
+    // one's options go into the NVRAM (with their sum) for the game to
+    // read; without one the page shows the NVRAM's, or the factory's.
+    find_set_folder();
+    dips_init(&dips, &qbert_dips);
+    if (dips_load(&dips, &fs, set_folder, SECTOR)) qbopts_put(&dips, qb_nvram);
+    else qbopts_get(&dips, qb_nvram);
+    qb_in.dsw = dips_port(&dips, 0, qb_in.dsw);
+    fs_set_writer(&fs, cvsd_write);                 // (for the page's dips_save())
     qbroms_roms(&roms, found);
     qb_speech_skip(true);
     qb_init(&roms);
@@ -255,7 +361,9 @@ int main(void) {
     while (list_pending) tasks(), publish();          // the last message's list out first
     frames_at_start = cvf_frames();
     for (;;) {
-        game_list();
+        controls_t c;
+        const unsigned keys = controls(&c);
+        if (dips_frame(&dips, keys, &fs, set_folder, SECTOR, &page_calls, NULL)) game_list(c, keys);
         update_note();
     }
 }

@@ -35,8 +35,10 @@ set(CMAKE_CXX_COMPILER_LAUNCHER ${CMAKE_COMMAND} -E env SOURCE_DATE_EPOCH=${BUIL
 
 # the plugin's code (the cart's firmware/revc/qbert/, with plugin/ beside it)
 set(S ${CMAKE_CURRENT_LIST_DIR}/src/qbert)
+# the kit's lib/ (lib/dips: the settings page), copied here
+set(PARROTCART_DIR ${CMAKE_CURRENT_LIST_DIR})
 
-set(OURS ${S}/qbert.c ${S}/qb.c ${S}/m6502.c ${S}/votrax.c ${S}/qbcv.c ${S}/qbrun.c ${S}/qbcard.c ${S}/qbroms.c ${CMAKE_CURRENT_LIST_DIR}/src/starwars/swzip.c)
+set(OURS ${S}/qbert.c ${S}/qb.c ${S}/m6502.c ${S}/votrax.c ${S}/qbcv.c ${S}/qbrun.c ${S}/qbcard.c ${S}/qbroms.c ${S}/qbopts.c ${CMAKE_CURRENT_LIST_DIR}/src/starwars/swzip.c)
 set_source_files_properties(${OURS} PROPERTIES COMPILE_OPTIONS "-Wall;-Wno-unused-function;-fstack-usage")
 # the emulation's state is many small statics: in one section each, every
 # use needs a separate address loaded (the 6502's code grows by half), so not
@@ -45,12 +47,13 @@ set_source_files_properties(${S}/qb.c ${S}/m6502.c ${S}/votrax.c PROPERTIES COMP
 # the card's code runs at the start and on the way back to the menu, so it is
 # built for size (it saves 10K, which the picture's faster code needs to fit
 # below the launch block)
-set_source_files_properties(${S}/qbcard.c ${S}/qbroms.c ${CMAKE_CURRENT_LIST_DIR}/src/starwars/swzip.c PROPERTIES COMPILE_OPTIONS
+set_source_files_properties(${S}/qbcard.c ${S}/qbroms.c ${S}/qbopts.c ${CMAKE_CURRENT_LIST_DIR}/src/starwars/swzip.c PROPERTIES COMPILE_OPTIONS
                             "-Wall;-Wno-unused-function;-fstack-usage;-Os")
 set_source_files_properties(${PARROTCART_SDK}/sdplayer/fsro.c PROPERTIES COMPILE_OPTIONS "-Os")
 
-add_executable(qbert ${OURS} ${PARROTCART_SDK}/midihello/vdp.c)
-target_include_directories(qbert PRIVATE ${S} ${PARROTCART_SDK}/midihello)
+add_executable(qbert ${OURS} ${PARROTCART_SDK}/midihello/vdp.c
+               ${PARROTCART_DIR}/lib/dips/dips.c ${PARROTCART_DIR}/lib/dips/dipscard.c)
+target_include_directories(qbert PRIVATE ${S} ${PARROTCART_SDK}/midihello ${PARROTCART_DIR}/lib)
 # the Votrax in single precision (the M33's FPU has no double: README.md),
 # and the sound's bins and ring for the cart's 5,962 samples a second
 target_compile_definitions(qbert PRIVATE PICO_PRINTF_SUPPORT_FLOAT=0 PICO_PRINTF_SUPPORT_EXPONENTIAL=0
@@ -69,5 +72,5 @@ endforeach()
 set_property(SOURCE ${usb_os} APPEND PROPERTY COMPILE_OPTIONS -Os)
 pico_enable_stdio_usb(qbert 0)
 pico_enable_stdio_uart(qbert 0)
-cvcart_plugin(qbert ID parrotcart.qbert NAME "Q*bert" VERSION 0.1.13 BY "Parrot Cart"
-              NEEDS /ARCADE/qbert.zip USES usb-host ICON src/qbert/qbert_icon.txt FILE QBERT.CVP README CART-README.md)
+cvcart_plugin(qbert ID parrotcart.qbert NAME "Q*bert" VERSION 0.1.14 BY "Parrot Cart"
+              NEEDS /ARCADE/qbert.zip USES usb-host dips ICON src/qbert/qbert_icon.txt FILE QBERT.CVP README CART-README.md)

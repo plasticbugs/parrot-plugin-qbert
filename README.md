@@ -21,12 +21,14 @@ On the ColecoVision controller:
 - Keypad * or # adds a coin.
 - Keypad 1 starts a one-player game, and so does either fire button.
 - Keypad 2 starts a two-player game.
+- Keypad 3 opens the game's settings: lives, bonus lives, difficulty, demo sounds, free play and coins. The stick picks one and changes it, fire or 3 goes back, and 0 puts back the factory's settings. A change starts the game again.
 - Press RESET on the console to go back to the menu, or hold both fire buttons and \* for 2 seconds (Select and Start on a USB pad).
 
 On a USB pad, through a powered hub:
 
 - The D-pad or the left stick hops.
 - Minus adds a coin, and plus starts a one-player game.
+- Home opens the settings.
 
 A straight up, down, left or right does nothing by itself. If you roll from one diagonal to the next through a straight direction, the first diagonal holds until you reach the next one.
 
@@ -35,6 +37,8 @@ A straight up, down, left or right does nothing by itself. If you roll from one 
 High scores and the game's settings are saved as `qbert.nv` in the same folder as the set when you press RESET. Press RESET before you turn the console off, or new high scores are lost. Versions before 0.1.13 kept them in `/QBERT/QBERT.NV`, which is the same file while the set is in `/QBERT`. If you move the set, move that file with it as `qbert.nv`.
 
 `qbert.nv` holds the same bytes as MAME's `nvram/qbert/nvram` file, so you can copy it between the two.
+
+The settings are kept in `qbert.dip` next to the set, made the first time you change one. Lives, bonus lives, difficulty and coins are also kept in `qbert.nv`, as the game keeps them. Without a `qbert.dip`, the settings page starts from the ones in `qbert.nv`, so a `qbert.nv` from MAME brings its settings with it.
 
 ## Picture and sound
 
@@ -80,6 +84,22 @@ build each release.
 
 `CART-README.md` is the text the cart shows on the plugin's page. This
 README starts with the same text.
+
+## Tests
+
+`test/run.sh` runs the plugin on the starter kit's model of the console
+(https://github.com/plasticbugs/parrot-plugin-template, with `lib/dips`),
+then plays the lists it sent on the real frame kernel in headless MAME. The
+ones that play the game take your own MAME set, which never goes in the
+repository. `VOTRAX_ZIP` adds the speech, and `MAME_ROMPATH` is a folder
+with the ColecoVision's BIOS for the MAME step.
+
+```sh
+PARROTCART_KIT=path/to/kit QBERT_ZIP=path/to/qbert.zip MAME_ROMPATH=path/to/bios test/run.sh
+```
+
+- `test/run.sh qbert`: no card, then a game from the set.
+- `test/run.sh qbert-dips`: the settings page. 5 lives set, kept in `qbert.dip` and in `qbert.nv`, and a game started again with them. Then the same card with the page left shut, a card whose page was never opened, the menu's empty `qbert.dip`, a `qbert.nv` with settings of its own and no `qbert.dip`, and a `qbert.nv` with a bad checksum next to a `qbert.dip`.
 
 ## License
 

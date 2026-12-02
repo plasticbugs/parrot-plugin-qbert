@@ -59,6 +59,9 @@ extern uint32_t qb_frames;              // VBLANKs so far
 // them when it can't tell)
 #define QB_BANDS (QB_H / 8)
 extern uint32_t qb_dirty[QB_BANDS];
+// true: the next frame is drawn whole into qb_fb, whatever changed (set it
+// when something else has drawn there: the cart's settings page)
+extern bool qb_redraw_all;
 
 // sound: MAME's mix (DAC 0.20 + Votrax 0.80), box-filtered to the rate set here
 void qb_audio_rate(uint32_t hz);

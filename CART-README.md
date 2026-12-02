@@ -21,12 +21,14 @@ On the ColecoVision controller:
 - Keypad * or # adds a coin.
 - Keypad 1 starts a one-player game, and so does either fire button.
 - Keypad 2 starts a two-player game.
+- Keypad 3 opens the game's settings: lives, bonus lives, difficulty, demo sounds, free play and coins. The stick picks one and changes it, fire or 3 goes back, and 0 puts back the factory's settings. A change starts the game again.
 - Press RESET on the console to go back to the menu, or hold both fire buttons and \* for 2 seconds (Select and Start on a USB pad).
 
 On a USB pad, through a powered hub:
 
 - The D-pad or the left stick hops.
 - Minus adds a coin, and plus starts a one-player game.
+- Home opens the settings.
 
 A straight up, down, left or right does nothing by itself. If you roll from one diagonal to the next through a straight direction, the first diagonal holds until you reach the next one.
 
@@ -35,6 +37,8 @@ A straight up, down, left or right does nothing by itself. If you roll from one 
 High scores and the game's settings are saved as `qbert.nv` in the same folder as the set when you press RESET. Press RESET before you turn the console off, or new high scores are lost. Versions before 0.1.13 kept them in `/QBERT/QBERT.NV`, which is the same file while the set is in `/QBERT`. If you move the set, move that file with it as `qbert.nv`.
 
 `qbert.nv` holds the same bytes as MAME's `nvram/qbert/nvram` file, so you can copy it between the two.
+
+The settings are kept in `qbert.dip` next to the set, made the first time you change one. Lives, bonus lives, difficulty and coins are also kept in `qbert.nv`, as the game keeps them. Without a `qbert.dip`, the settings page starts from the ones in `qbert.nv`, so a `qbert.nv` from MAME brings its settings with it.
 
 ## Picture and sound
 

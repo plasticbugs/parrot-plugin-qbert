@@ -861,7 +861,7 @@ static void draw_sprites(int y0, int y1, const uint32_t *cells) {
 #endif
 uint32_t qb_dirty[QB_BANDS];
 static uint8_t prev_vram[0x400], prev_spr[0x100];
-static bool redraw_all = true;
+bool qb_redraw_all = true;              // (qb.h)
 
 static uint32_t sprite_cols(const uint8_t *s) {
 	int x0 = s[1] - 4, x1 = x0 + 15;
@@ -886,7 +886,7 @@ static void render(int y0, int y1) {
 	for (int y = y0; y <= y1; y++) qb_line_pal[y] = (uint8_t)(qb_npal - 1);
 	bool whole = y0 == 0 && y1 == QB_H - 1, simple = !bg_priority && !flip_x && !flip_y;
 	const uint32_t *cells = all_cells;
-	if (!QB_REDRAW_ALL && whole && simple && !redraw_all && qb_npal == 1) {
+	if (!QB_REDRAW_ALL && whole && simple && !qb_redraw_all && qb_npal == 1) {
 		memset(qb_dirty, 0, sizeof qb_dirty);
 		for (int i = 0; i < QB_BANDS * 32; i += 4) {           // a tile row a band (the last two are below the screen)
 			uint32_t a, b;
@@ -908,7 +908,7 @@ static void render(int y0, int y1) {
 	draw_sprites(y0, y1, cells);
 	if (bg_priority) draw_bg(y0, y1, false, all_cells);
 	if (!whole || cells == all_cells) memcpy(qb_dirty, all_cells, sizeof qb_dirty);
-	redraw_all = !(whole && simple);
+	qb_redraw_all = !(whole && simple);
 	memcpy(prev_vram, qb_videoram, sizeof prev_vram);
 	memcpy(prev_spr, qb_spriteram, sizeof prev_spr);
 }
@@ -1143,7 +1143,7 @@ void qb_init(const qb_roms_t *r) {
 	if (r->sc01a) vt_reset();
 	video_init();
 	qb_idle_skip(idle_on);
-	redraw_all = true;
+	qb_redraw_all = true;
 	memcpy(qb_dirty, all_cells, sizeof qb_dirty);
 	vt_ar = true;
 	vt_ar_cb();

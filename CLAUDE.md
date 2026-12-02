@@ -35,6 +35,12 @@ authors).
 - `RELEASE_NOTES.md`: the notes for the next release.
 - `tools/ci/`: the CI's setup script, and `cvpinfo.py`, which reads a .CVP's
   header.
+- `lib/dips/`, `tools/mkdips.py`: the starter kit's settings page, copied in.
+  `src/qbert/qbert_dips.h` is mkdips.py's output for MAME's DIP switches
+  plus two ports added by hand for the game's NVRAM options (`qbopts.h`);
+  its header says how, and running mkdips.py again drops them.
+- `test/run.sh`: the plugin on the kit's model of the console, then MAME
+  (README's Tests).
 
 ## Build
 
