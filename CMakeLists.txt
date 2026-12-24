@@ -72,5 +72,5 @@ endforeach()
 set_property(SOURCE ${usb_os} APPEND PROPERTY COMPILE_OPTIONS -Os)
 pico_enable_stdio_usb(qbert 0)
 pico_enable_stdio_uart(qbert 0)
-cvcart_plugin(qbert ID parrotcart.qbert NAME "Q*bert" VERSION 0.1.14 BY "Parrot Cart"
+cvcart_plugin(qbert ID parrotcart.qbert NAME "Q*bert" VERSION 0.1.15 BY "Parrot Cart"
               NEEDS /ARCADE/qbert.zip USES usb-host dips ICON src/qbert/qbert_icon.txt FILE QBERT.CVP README CART-README.md)
